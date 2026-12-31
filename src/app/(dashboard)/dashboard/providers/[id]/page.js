@@ -24,6 +24,7 @@ import EditCompatibleNodeModal from "./EditCompatibleNodeModal";
 import AddCustomModelModal from "./AddCustomModelModal";
 import BulkImportCodexModal from "./BulkImportCodexModal";
 import BulkImportGrokCliModal from "./BulkImportGrokCliModal";
+import OAuthJsonModal from "./OAuthJsonModal";
 import CustomConfigCard from "./CustomConfigCard";
 import AutoPingScheduleModal from "./AutoPingScheduleModal";
 import WebLoginButton, { WEB_LOGIN_PROVIDERS } from "../components/WebLoginButton.js";
@@ -63,6 +64,7 @@ export default function ProviderDetailPage() {
   const [addConnectionError, setAddConnectionError] = useState("");
   const [showBulkImportCodex, setShowBulkImportCodex] = useState(false);
   const [showBulkImportGrokCli, setShowBulkImportGrokCli] = useState(false);
+  const [oauthJsonMode, setOauthJsonMode] = useState(null);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showEditNodeModal, setShowEditNodeModal] = useState(false);
   const [showBulkProxyModal, setShowBulkProxyModal] = useState(false);
@@ -134,6 +136,8 @@ export default function ProviderDetailPage() {
     setAddApiKeyInitialMode("single");
     setShowAddApiKeyModal(true);
   };
+
+  const openOAuthJson = (mode) => setOauthJsonMode(mode);
 
   const triggerJsonImport = () => {
     setAddConnectionError("");
@@ -1736,10 +1740,10 @@ export default function ProviderDetailPage() {
                     )}
                     {providerId === "codex" && (
                       <>
-                        <Button size="sm" icon="upload_file" variant="secondary" onClick={() => setShowBulkImportCodex(true)}>
+                        <Button size="sm" icon="upload_file" variant="secondary" onClick={() => openOAuthJson("import")}>
                           {translate("JSON Import")}
                         </Button>
-                        <Button size="sm" icon="download" variant="secondary" onClick={handleExportCodexJson}>
+                        <Button size="sm" icon="download" variant="secondary" onClick={() => openOAuthJson("export")}>
                           {translate("JSON Export")}
                         </Button>
                       </>
@@ -1748,6 +1752,12 @@ export default function ProviderDetailPage() {
                       <Button size="sm" icon="playlist_add" variant="secondary" onClick={() => setShowBulkImportGrokCli(true)}>
                         {translate("Bulk Add")}
                       </Button>
+                    )}
+                    {isOAuth && providerId !== "codex" && providerId !== "grok-cli" && (
+                      <>
+                        <Button size="sm" icon="upload_file" variant="secondary" onClick={() => openOAuthJson("import")}>JSON Import</Button>
+                        <Button size="sm" icon="download" variant="secondary" onClick={() => openOAuthJson("export")}>JSON Export</Button>
+                      </>
                     )}
                     <Button
                       size="sm"
@@ -1828,7 +1838,7 @@ export default function ProviderDetailPage() {
                         size="sm"
                         icon="upload_file"
                         variant="secondary"
-                        onClick={() => setShowBulkImportCodex(true)}
+                        onClick={() => openOAuthJson("import")}
                         title={translate("Import Codex accounts from JSON")}
                         className="w-full sm:w-auto"
                       >
@@ -1838,7 +1848,7 @@ export default function ProviderDetailPage() {
                         size="sm"
                         icon="download"
                         variant="secondary"
-                        onClick={handleExportCodexJson}
+                        onClick={() => openOAuthJson("export")}
                         title={translate("Export Codex accounts to JSON")}
                         className="w-full sm:w-auto"
                       >
@@ -1857,6 +1867,12 @@ export default function ProviderDetailPage() {
                     >
                       {translate("Bulk Add")}
                     </Button>
+                  )}
+                  {isOAuth && providerId !== "codex" && providerId !== "grok-cli" && (
+                    <>
+                      <Button size="sm" icon="upload_file" variant="secondary" onClick={() => openOAuthJson("import")} className="w-full sm:w-auto">JSON Import</Button>
+                      <Button size="sm" icon="download" variant="secondary" onClick={() => openOAuthJson("export")} className="w-full sm:w-auto">JSON Export</Button>
+                    </>
                   )}
                   {hasDualAuthModes ? (
                     <>
@@ -2144,6 +2160,16 @@ export default function ProviderDetailPage() {
         <BulkImportGrokCliModal
           isOpen={showBulkImportGrokCli}
           onClose={() => setShowBulkImportGrokCli(false)}
+          onSuccess={fetchConnections}
+        />
+      )}
+
+      {oauthJsonMode && (
+        <OAuthJsonModal
+          isOpen={!!oauthJsonMode}
+          provider={providerId}
+          mode={oauthJsonMode}
+          onClose={() => setOauthJsonMode(null)}
           onSuccess={fetchConnections}
         />
       )}
