@@ -7,10 +7,11 @@ import { AI_PROVIDERS } from "@/shared/constants/providers";
 import { nextConnectionName, planBulkAdd } from "@/shared/utils/bulkAdd";
 import AzureDeploymentPoolFields from "@/shared/components/AzureDeploymentPoolFields";
 import { parseAzureDeploymentNames } from "open-sse/providers/azureDeployment.js";
+import { jsonToBulkLines } from "@/shared/utils/providerJsonImport.js";
 
 const BULK_PLACEHOLDER = `name1|sk-key1\nname2|sk-key2\nsk-key-only-auto-named`;
 
-export default function AddApiKeyModal({ isOpen, provider, providerName, isCompatible, isAnthropic, authType, authHint, website, proxyPools, error, existingNames, onSave, onBulkDone, onClose }) {
+export default function AddApiKeyModal({ isOpen, provider, providerName, isCompatible, isAnthropic, authType, authHint, website, proxyPools, error, existingNames, initialMode = "single", onSave, onBulkDone, onClose }) {
   const NONE_PROXY_POOL_VALUE = "__none__";
   const isOllamaLocal = provider === "ollama-local";
   const isCookie = authType === "cookie";
@@ -102,9 +103,38 @@ export default function AddApiKeyModal({ isOpen, provider, providerName, isCompa
       ? `name1|pt-xxxxx\nname2|pt-yyyyy\npt-only-auto-named`
       : BULK_PLACEHOLDER;
 
-  const [mode, setMode] = useState("single"); // "single" | "bulk"
+  const [mode, setMode] = useState(initialMode); // "single" | "bulk"
   const [bulkText, setBulkText] = useState("");
   const [bulkResult, setBulkResult] = useState(null); // { success, failed }
+  const [jsonImportError, setJsonImportError] = useState("");
+
+
+  useEffect(() => {
+    if (!isOpen) return;
+    // Reset the modal to the requested entry mode whenever it opens.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setMode(initialMode);
+    setJsonImportError("");
+
+  }, [isOpen, initialMode]);
+
+  const handleJsonImport = (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        setBulkText(jsonToBulkLines(String(reader.result || "")));
+        setJsonImportError("");
+        setBulkResult(null);
+      } catch (err) {
+        setJsonImportError(err instanceof Error ? err.message : "Could not import JSON file");
+      }
+    };
+    reader.onerror = () => setJsonImportError("Could not read JSON file");
+    reader.readAsText(file);
+  };
 
   const buildProviderSpecificData = () => {
     if (isOllamaLocal && formData.ollamaHostUrl.trim()) {
@@ -292,6 +322,14 @@ export default function AddApiKeyModal({ isOpen, provider, providerName, isCompa
               value={bulkText}
               onChange={(e) => setBulkText(e.target.value)}
             />
+            <div className="flex items-center gap-2">
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-primary/40 px-3 py-2 text-xs text-primary transition-colors hover:border-primary hover:bg-primary/5">
+                <span className="material-symbols-outlined text-sm">upload_file</span>
+                JSON Import
+                <input type="file" accept=".json,application/json" className="hidden" onChange={handleJsonImport} />
+              </label>
+              {jsonImportError && <span className="text-xs text-red-500">{jsonImportError}</span>}
+            </div>
             {bulkResult && (
               <div className={`text-sm font-medium ${bulkResult.failed > 0 ? "text-amber-600 dark:text-amber-400" : "text-green-600 dark:text-green-400"}`}>
                 ✓ {bulkResult.success} added{bulkResult.failed > 0 ? `, ✗ ${bulkResult.failed} failed` : ""}
@@ -562,6 +600,7 @@ AddApiKeyModal.propTypes = {
   })),
   error: PropTypes.string,
   existingNames: PropTypes.arrayOf(PropTypes.string),
+  initialMode: PropTypes.oneOf(["single", "bulk"]),
   onSave: PropTypes.func.isRequired,
   onBulkDone: PropTypes.func,
   onClose: PropTypes.func.isRequired,

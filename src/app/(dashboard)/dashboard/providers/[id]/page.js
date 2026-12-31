@@ -59,6 +59,7 @@ export default function ProviderDetailPage() {
   const [showXiaomiMimoModal, setShowXiaomiMimoModal] = useState(false);
   const [showIFlowCookieModal, setShowIFlowCookieModal] = useState(false);
   const [showAddApiKeyModal, setShowAddApiKeyModal] = useState(false);
+  const [addApiKeyInitialMode, setAddApiKeyInitialMode] = useState("single");
   const [addConnectionError, setAddConnectionError] = useState("");
   const [showBulkImportCodex, setShowBulkImportCodex] = useState(false);
   const [showBulkImportGrokCli, setShowBulkImportGrokCli] = useState(false);
@@ -130,6 +131,13 @@ export default function ProviderDetailPage() {
 
   const triggerApiKeyConnection = () => {
     setAddConnectionError("");
+    setAddApiKeyInitialMode("single");
+    setShowAddApiKeyModal(true);
+  };
+
+  const triggerJsonImport = () => {
+    setAddConnectionError("");
+    setAddApiKeyInitialMode("bulk");
     setShowAddApiKeyModal(true);
   };
 
@@ -1666,6 +1674,9 @@ export default function ProviderDetailPage() {
                     <Button size="sm" icon="key" onClick={triggerApiKeyConnection}>
                       {apiKeyConnectionLabel}
                     </Button>
+                    <Button size="sm" icon="upload_file" variant="secondary" onClick={triggerJsonImport}>
+                      JSON Import
+                    </Button>
                   </>
                 ) : (
                   <>
@@ -1697,6 +1708,11 @@ export default function ProviderDetailPage() {
                     >
                       {isCompatible ? "Add API Key" : (providerId === "iflow" ? "OAuth" : "Add Connection")}
                     </Button>
+                    {supportsApiKeyAuth && (
+                      <Button size="sm" icon="upload_file" variant="secondary" onClick={triggerJsonImport}>
+                        JSON Import
+                      </Button>
+                    )}
                   </>
                 )}
               </div>
@@ -1796,16 +1812,38 @@ export default function ProviderDetailPage() {
                       >
                         {apiKeyConnectionLabel}
                       </Button>
+                      <Button
+                        size="sm"
+                        icon="upload_file"
+                        variant="secondary"
+                        onClick={triggerJsonImport}
+                        className="w-full sm:w-auto"
+                      >
+                        JSON Import
+                      </Button>
                     </>
                   ) : (
-                    <Button
-                      size="sm"
-                      icon="add"
-                      onClick={triggerAddConnection}
-                      className="w-full sm:w-auto"
-                    >
-                      Add
-                    </Button>
+                    <>
+                      <Button
+                        size="sm"
+                        icon="add"
+                        onClick={triggerAddConnection}
+                        className="w-full sm:w-auto"
+                      >
+                        Add
+                      </Button>
+                      {supportsApiKeyAuth && (
+                        <Button
+                          size="sm"
+                          icon="upload_file"
+                          variant="secondary"
+                          onClick={triggerJsonImport}
+                          className="w-full sm:w-auto"
+                        >
+                          JSON Import
+                        </Button>
+                      )}
+                    </>
                   )}
                 </div>
               )}
@@ -1970,6 +2008,7 @@ export default function ProviderDetailPage() {
       )}
       <AddApiKeyModal
         isOpen={showAddApiKeyModal}
+        initialMode={addApiKeyInitialMode}
         provider={providerId}
         providerName={providerInfo.name}
         isCompatible={isCompatible}
