@@ -897,22 +897,48 @@ export default function ProviderDetailPage() {
     setShowIFlowCookieModal(false);
   };
 
+  const downloadJsonFile = (filename, value) => {
+    const blob = new Blob([JSON.stringify(value, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
   const handleExportCodexJson = async () => {
     try {
       const res = await fetch("/api/oauth/codex/export", { cache: "no-store" });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to export Codex accounts");
-      const blob = new Blob([JSON.stringify(data.accounts || [], null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = "9router-codex-accounts.json";
-      link.click();
-      URL.revokeObjectURL(url);
+      downloadJsonFile("9router-codex-accounts.json", data.accounts || []);
     } catch (error) {
       setAddConnectionError(error.message || "Failed to export Codex accounts");
     }
   };
+
+  const handleExportApiKeysJson = async () => {
+    if (selectedConnectionIds.length === 0) {
+      window.alert("You have to select at least 1 connection to export JSON");
+      return;
+    }
+    try {
+      const res = await fetch(`/api/providers/${encodeURIComponent(providerId)}/export`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ connectionIds: selectedConnectionIds }),
+        cache: "no-store",
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to export provider API keys");
+      downloadJsonFile(`9router-${providerId}-api-keys.json`, data.records || []);
+    } catch (error) {
+      setAddConnectionError(error.message || "Failed to export provider API keys");
+    }
+  };
+
+  const handleExportJson = providerId === "codex" ? handleExportCodexJson : handleExportApiKeysJson;
 
   const handleSaveApiKey = async (formData) => {
     setAddConnectionError("");
@@ -1731,9 +1757,14 @@ export default function ProviderDetailPage() {
                       {isCompatible ? "Add API Key" : (providerId === "iflow" ? "OAuth" : "Add Connection")}
                     </Button>
                     {supportsApiKeyAuth && providerId !== "codex" && (
-                      <Button size="sm" icon="upload_file" variant="secondary" onClick={triggerJsonImport}>
-                        JSON Import
-                      </Button>
+                      <>
+                        <Button size="sm" icon="upload_file" variant="secondary" onClick={triggerJsonImport}>
+                          JSON Import
+                        </Button>
+                        <Button size="sm" icon="download" variant="secondary" onClick={handleExportJson}>
+                          JSON Export
+                        </Button>
+                      </>
                     )}
                   </>
                 )}
@@ -1866,16 +1897,27 @@ export default function ProviderDetailPage() {
                       >
                         Add Connection
                       </Button>
-                      {supportsApiKeyAuth && (
-                        <Button
-                          size="sm"
-                          icon="upload_file"
-                          variant="secondary"
-                          onClick={triggerJsonImport}
-                          className="w-full sm:w-auto"
-                        >
-                          JSON Import
-                        </Button>
+                      {supportsApiKeyAuth && providerId !== "codex" && (
+                        <>
+                          <Button
+                            size="sm"
+                            icon="upload_file"
+                            variant="secondary"
+                            onClick={triggerJsonImport}
+                            className="w-full sm:w-auto"
+                          >
+                            JSON Import
+                          </Button>
+                          <Button
+                            size="sm"
+                            icon="download"
+                            variant="secondary"
+                            onClick={handleExportJson}
+                            className="w-full sm:w-auto"
+                          >
+                            JSON Export
+                          </Button>
+                        </>
                       )}
                     </>
                   )}
