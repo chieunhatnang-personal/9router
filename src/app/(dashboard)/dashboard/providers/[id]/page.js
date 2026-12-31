@@ -1682,7 +1682,7 @@ export default function ProviderDetailPage() {
                   )}
                 </div>
               </div>
-              <div className="flex gap-2">
+              <div className="grid w-full grid-cols-1 gap-2 sm:flex sm:w-auto sm:flex-wrap">
                 {hasDualAuthModes ? (
                   <>
                     <Button size="sm" icon="lock" variant="secondary" onClick={triggerOAuthConnection}>
@@ -1710,14 +1710,11 @@ export default function ProviderDetailPage() {
                     )}
                     {providerId === "codex" && (
                       <>
-                        <Button size="sm" icon="playlist_add" variant="secondary" onClick={() => setShowBulkImportCodex(true)}>
-                          {translate("Bulk Add")}
-                        </Button>
                         <Button size="sm" icon="upload_file" variant="secondary" onClick={() => setShowBulkImportCodex(true)}>
-                          {translate("Import JSON")}
+                          {translate("JSON Import")}
                         </Button>
                         <Button size="sm" icon="download" variant="secondary" onClick={handleExportCodexJson}>
-                          {translate("Export JSON")}
+                          {translate("JSON Export")}
                         </Button>
                       </>
                     )}
@@ -1733,7 +1730,7 @@ export default function ProviderDetailPage() {
                     >
                       {isCompatible ? "Add API Key" : (providerId === "iflow" ? "OAuth" : "Add Connection")}
                     </Button>
-                    {supportsApiKeyAuth && (
+                    {supportsApiKeyAuth && providerId !== "codex" && (
                       <Button size="sm" icon="upload_file" variant="secondary" onClick={triggerJsonImport}>
                         JSON Import
                       </Button>
@@ -1796,16 +1793,6 @@ export default function ProviderDetailPage() {
                   )}
                   {providerId === "codex" && (
                     <>
-                      <Button
-                        size="sm"
-                        icon="playlist_add"
-                        variant="secondary"
-                        onClick={() => setShowBulkImportCodex(true)}
-                        title={translate("Bulk import codex accounts from JSON")}
-                        className="w-full sm:w-auto"
-                      >
-                        {translate("Bulk Add")}
-                      </Button>
                       <Button
                         size="sm"
                         icon="upload_file"
@@ -1877,7 +1864,7 @@ export default function ProviderDetailPage() {
                         onClick={triggerAddConnection}
                         className="w-full sm:w-auto"
                       >
-                        Add
+                        Add Connection
                       </Button>
                       {supportsApiKeyAuth && (
                         <Button
