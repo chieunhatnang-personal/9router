@@ -897,6 +897,23 @@ export default function ProviderDetailPage() {
     setShowIFlowCookieModal(false);
   };
 
+  const handleExportCodexJson = async () => {
+    try {
+      const res = await fetch("/api/oauth/codex/export", { cache: "no-store" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to export Codex accounts");
+      const blob = new Blob([JSON.stringify(data.accounts || [], null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "9router-codex-accounts.json";
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      setAddConnectionError(error.message || "Failed to export Codex accounts");
+    }
+  };
+
   const handleSaveApiKey = async (formData) => {
     setAddConnectionError("");
     try {
@@ -1692,9 +1709,17 @@ export default function ProviderDetailPage() {
                       </Button>
                     )}
                     {providerId === "codex" && (
-                      <Button size="sm" icon="playlist_add" variant="secondary" onClick={() => setShowBulkImportCodex(true)}>
-                        {translate("Bulk Add")}
-                      </Button>
+                      <>
+                        <Button size="sm" icon="playlist_add" variant="secondary" onClick={() => setShowBulkImportCodex(true)}>
+                          {translate("Bulk Add")}
+                        </Button>
+                        <Button size="sm" icon="upload_file" variant="secondary" onClick={() => setShowBulkImportCodex(true)}>
+                          {translate("Import JSON")}
+                        </Button>
+                        <Button size="sm" icon="download" variant="secondary" onClick={handleExportCodexJson}>
+                          {translate("Export JSON")}
+                        </Button>
+                      </>
                     )}
                     {providerId === "grok-cli" && (
                       <Button size="sm" icon="playlist_add" variant="secondary" onClick={() => setShowBulkImportGrokCli(true)}>
@@ -1770,16 +1795,38 @@ export default function ProviderDetailPage() {
                     </Button>
                   )}
                   {providerId === "codex" && (
-                    <Button
-                      size="sm"
-                      icon="playlist_add"
-                      variant="secondary"
-                      onClick={() => setShowBulkImportCodex(true)}
-                      title={translate("Bulk import codex accounts from JSON")}
-                      className="w-full sm:w-auto"
-                    >
-                      {translate("Bulk Add")}
-                    </Button>
+                    <>
+                      <Button
+                        size="sm"
+                        icon="playlist_add"
+                        variant="secondary"
+                        onClick={() => setShowBulkImportCodex(true)}
+                        title={translate("Bulk import codex accounts from JSON")}
+                        className="w-full sm:w-auto"
+                      >
+                        {translate("Bulk Add")}
+                      </Button>
+                      <Button
+                        size="sm"
+                        icon="upload_file"
+                        variant="secondary"
+                        onClick={() => setShowBulkImportCodex(true)}
+                        title={translate("Import Codex accounts from JSON")}
+                        className="w-full sm:w-auto"
+                      >
+                        {translate("Import JSON")}
+                      </Button>
+                      <Button
+                        size="sm"
+                        icon="download"
+                        variant="secondary"
+                        onClick={handleExportCodexJson}
+                        title={translate("Export Codex accounts to JSON")}
+                        className="w-full sm:w-auto"
+                      >
+                        {translate("Export JSON")}
+                      </Button>
+                    </>
                   )}
                   {providerId === "grok-cli" && (
                     <Button

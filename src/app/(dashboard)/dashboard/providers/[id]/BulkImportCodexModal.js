@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { Button, Modal } from "@/shared/components";
 import { translate } from "@/i18n/runtime";
@@ -25,6 +25,7 @@ function normalizeToArray(parsed) {
 
 export default function BulkImportCodexModal({ isOpen, onClose, onSuccess }) {
   const [jsonText, setJsonText] = useState("");
+  const fileInputRef = useRef(null);
   const [submitting, setSubmitting] = useState(false);
   const [parseError, setParseError] = useState("");
   const [result, setResult] = useState(null);
@@ -83,6 +84,19 @@ export default function BulkImportCodexModal({ isOpen, onClose, onSuccess }) {
 
   const failedItems = result?.results?.filter((r) => !r.ok) || [];
 
+  const handleFileChange = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    try {
+      setJsonText(await file.text());
+      setParseError("");
+      setResult(null);
+    } catch (err) {
+      setParseError(err.message || translate("Could not read file"));
+    }
+  };
+
   return (
     <Modal isOpen={isOpen} title={translate("Bulk Add Codex Accounts")} onClose={handleClose}>
       <div className="flex flex-col gap-4">
@@ -99,6 +113,26 @@ export default function BulkImportCodexModal({ isOpen, onClose, onSuccess }) {
           onChange={(e) => setJsonText(e.target.value)}
           disabled={submitting}
         />
+
+        <div className="flex items-center gap-2">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".json,application/json"
+            className="hidden"
+            onChange={handleFileChange}
+          />
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            icon="upload_file"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={submitting}
+          >
+            {translate("Import JSON File")}
+          </Button>
+        </div>
 
         {parseError && (
           <p className="text-xs text-red-500 break-words">{parseError}</p>
