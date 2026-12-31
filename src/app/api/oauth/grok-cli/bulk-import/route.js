@@ -58,10 +58,14 @@ export async function POST(request) {
         throw new Error("Item is not an object");
       }
 
-      const accessToken = raw.access_token || raw.accessToken;
-      const refreshToken = raw.refresh_token || raw.refreshToken || null;
-      const idToken = raw.id_token || raw.idToken || null;
-      let email = raw.email || null;
+      // Accept both the native Grok bulk format and a full 9Router
+      // providerConnections record. Keep every credential/identity field that
+      // the Grok CLI executor may need for its request headers and refresh flow.
+      const source = raw.connection && typeof raw.connection === "object" ? raw.connection : raw;
+      const accessToken = source.access_token || source.accessToken;
+      const refreshToken = source.refresh_token || source.refreshToken || null;
+      const idToken = source.id_token || source.idToken || source.providerSpecificData?.idToken || null;
+      let email = source.email || source.providerSpecificData?.email || null;
 
       if (!accessToken || typeof accessToken !== "string") {
         throw new Error("Missing access_token / accessToken");
@@ -74,17 +78,30 @@ export async function POST(request) {
           null;
       }
 
-      let expiresAt = raw.expires_at || raw.expiresAt || null;
-      const expiresIn = raw.expires_in || raw.expiresIn;
+      let expiresAt = source.expires_at || source.expiresAt || null;
+      const expiresIn = source.expires_in || source.expiresIn;
       if (!expiresAt && typeof expiresIn === "number" && expiresIn > 0) {
         expiresAt = new Date(Date.now() + expiresIn * 1000).toISOString();
       }
 
+      const sourcePsd = source.providerSpecificData || {};
       const psd = {
-        authMethod: "device_code",
+        // These identity fields are required by the Grok CLI request headers.
+        // Native exports may keep them at the top level; DB backups keep them
+        // under providerSpecificData. Normalize both forms.
+        authMethod: sourcePsd.authMethod || source.authMethod || "device_code",
         ...(idToken ? { idToken } : {}),
         ...(email ? { email } : {}),
-        ...(raw.providerSpecificData || {}),
+        ...(sourcePsd.userId || source.userId ? { userId: sourcePsd.userId || source.userId } : {}),
+        ...(sourcePsd.deviceId || source.deviceId ? { deviceId: sourcePsd.deviceId || source.deviceId } : {}),
+        ...(sourcePsd.agentId || source.agentId ? { agentId: sourcePsd.agentId || source.agentId } : {}),
+        ...(sourcePsd.hasGrokCodeAccess !== undefined || source.hasGrokCodeAccess !== undefined
+          ? { hasGrokCodeAccess: sourcePsd.hasGrokCodeAccess ?? source.hasGrokCodeAccess }
+          : {}),
+        ...(sourcePsd.subscriptionTier !== undefined || source.subscriptionTier !== undefined
+          ? { subscriptionTier: sourcePsd.subscriptionTier ?? source.subscriptionTier }
+          : {}),
+        ...sourcePsd,
       };
 
       const created = await createProviderConnection({
@@ -93,8 +110,12 @@ export async function POST(request) {
         accessToken,
         refreshToken,
         expiresAt,
+        ...(expiresIn ? { expiresIn } : {}),
+        ...(source.tokenType ? { tokenType: source.tokenType } : {}),
+        ...(source.scope ? { scope: source.scope } : {}),
+        ...(source.lastRefreshAt ? { lastRefreshAt: source.lastRefreshAt } : {}),
         email,
-        displayName: raw.displayName || raw.name || undefined,
+        displayName: source.displayName || source.name || undefined,
         providerSpecificData: psd,
         testStatus: "active",
       });
