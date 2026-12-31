@@ -27,6 +27,7 @@ import { useNotificationStore } from "@/store/notificationStore";
 import { useHeaderSearchStore } from "@/store/headerSearchStore";
 import { useHeaderFilterStore } from "@/store/headerFilterStore";
 import AddCompatibleModal from "./components/AddCompatibleModal";
+import DbImportModal from "./DbImportModal";
 import { STATUS_FILTER_OPTIONS, matchesStatusFilter, sortProviderCards } from "./utils";
 
 function getStatusDisplay(connected, error, errorCode) {
@@ -106,9 +107,10 @@ export default function ProvidersPage() {
   const [showAddCompatibleModal, setShowAddCompatibleModal] = useState(false);
   const [showAddAnthropicCompatibleModal, setShowAddAnthropicCompatibleModal] =
     useState(false);
+  const [showDbImportModal, setShowDbImportModal] = useState(false);
   const [testingMode, setTestingMode] = useState(null);
   const [testResults, setTestResults] = useState(null);
-  const [selectedProviderIds, setSelectedProviderIds] = useState([]);
+
   const statusFilter = useHeaderFilterStore((s) => s.value);
   const registerFilter = useHeaderFilterStore((s) => s.register);
   const unregisterFilter = useHeaderFilterStore((s) => s.unregister);
@@ -161,13 +163,10 @@ export default function ProvidersPage() {
     );
 
     const getEffectiveStatus = (conn) => {
-      const isCooldown = Object.entries(conn).some(
-        ([k, v]) =>
-          k.startsWith("modelLock_") && v && new Date(v).getTime() > Date.now(),
-      );
-      return conn.testStatus === "unavailable" && !isCooldown
-        ? "active"
-        : conn.testStatus;
+      // Avoid Date.now() during the render used for SSR hydration. A cooldown
+      // is cleared by the normal provider refresh; treating it as unavailable
+      // here keeps the server and browser's first render identical.
+      return conn.testStatus;
     };
 
     const connectedAccounts = providerConnections.filter((c) => {
@@ -224,37 +223,6 @@ export default function ProvidersPage() {
     );
   };
 
-  const toggleProviderSelection = (providerId) => {
-    setSelectedProviderIds((prev) => prev.includes(providerId)
-      ? prev.filter((id) => id !== providerId)
-      : [...prev, providerId]);
-  };
-
-  const handleExportJson = async () => {
-    if (selectedProviderIds.length === 0) {
-      notify.warning("You have to select at least 1 provider to export JSON");
-      return;
-    }
-    try {
-      const res = await fetch("/api/providers/export", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ providerIds: selectedProviderIds }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to export providers");
-      const blob = new Blob([JSON.stringify(data.records || [], null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = "9router-provider-keys.json";
-      link.click();
-      URL.revokeObjectURL(url);
-      notify.success(`${(data.records || []).length} provider connection(s) exported`);
-    } catch (error) {
-      notify.error(error.message || "Failed to export providers");
-    }
-  };
 
   const handleBatchTest = async (mode, providerId = null) => {
     if (testingMode) return;
@@ -362,11 +330,6 @@ export default function ProvidersPage() {
 
   return (
     <div className="flex min-w-0 flex-col gap-6 px-1 sm:px-0">
-      <div className="flex justify-end">
-        <Button size="sm" variant="secondary" icon="download" onClick={handleExportJson}>
-          Export JSON{selectedProviderIds.length > 0 ? ` (${selectedProviderIds.length})` : ""}
-        </Button>
-      </div>
       {!hasAnyResult && (
         <div className="text-center py-8 border border-dashed border-border rounded-xl">
           <span className="material-symbols-outlined text-[32px] text-text-muted mb-2">
@@ -402,6 +365,15 @@ export default function ProvidersPage() {
             >
               Add OpenAI Compatible
             </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              icon="upload_file"
+              onClick={() => setShowDbImportModal(true)}
+              className="w-full sm:w-auto"
+            >
+              Import from DB
+            </Button>
           </div>
         </div>
         {customCards.length === 0 ? (
@@ -419,8 +391,8 @@ export default function ProvidersPage() {
                 stats={stats}
                 authType={cardType}
                 onToggle={(active) => handleToggleProvider(key, authTypes, active)}
-                selected={selectedProviderIds.includes(key)}
-                onSelect={() => toggleProviderSelection(key)}
+
+
               />
             ))}
           </div>
@@ -457,8 +429,8 @@ export default function ProvidersPage() {
               stats={stats}
               authType="oauth"
               onToggle={(active) => handleToggleProvider(key, authTypes, active)}
-              selected={selectedProviderIds.includes(key)}
-              onSelect={() => toggleProviderSelection(key)}
+
+
               />
           ))}
         </div>
@@ -498,8 +470,8 @@ export default function ProvidersPage() {
                 stats={stats}
                 authType={authType}
                 onToggle={(active) => handleToggleProvider(key, authTypes, active)}
-                selected={selectedProviderIds.includes(key)}
-                onSelect={() => toggleProviderSelection(key)}
+
+
               />
             );
           })}
@@ -537,8 +509,8 @@ export default function ProvidersPage() {
               stats={stats}
               authType={cardType}
               onToggle={(active) => handleToggleProvider(key, authTypes, active)}
-              selected={selectedProviderIds.includes(key)}
-              onSelect={() => toggleProviderSelection(key)}
+
+
             />
           ))}
         </div>
@@ -563,6 +535,11 @@ export default function ProvidersPage() {
           setShowAddCompatibleModal(false);
         }}
       />
+      <DbImportModal
+        isOpen={showDbImportModal}
+        onClose={() => setShowDbImportModal(false)}
+        onImported={() => {}}
+      />
       <AddCompatibleModal
         variant="anthropic"
         isOpen={showAddAnthropicCompatibleModal}
@@ -585,7 +562,7 @@ export default function ProvidersPage() {
   );
 }
 
-function ProviderCard({ providerId, provider, stats, authType, onToggle, selected, onSelect }) {
+function ProviderCard({ providerId, provider, stats, authType, onToggle }) {
   const { connected, error, errorCode, errorTime, allDisabled } = stats;
   const isNoAuth = !!provider.noAuth;
 
@@ -604,9 +581,6 @@ function ProviderCard({ providerId, provider, stats, authType, onToggle, selecte
 
   return (
     <div className="group relative min-w-0">
-      <div className="absolute left-3 top-3 z-10">
-        <input type="checkbox" checked={selected} onChange={onSelect} aria-label={`Select ${provider.name}`} className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary" />
-      </div>
       <Link href={`/dashboard/providers/${providerId}`} className="block">
       <Card
         padding="xs"
@@ -689,8 +663,7 @@ ProviderCard.propTypes = {
   }).isRequired,
   authType: PropTypes.string,
   onToggle: PropTypes.func,
-  selected: PropTypes.bool,
-  onSelect: PropTypes.func,
+
 };
 
 function ApiKeyProviderCard({
@@ -699,8 +672,6 @@ function ApiKeyProviderCard({
   stats,
   authType,
   onToggle,
-  selected,
-  onSelect,
 }) {
   const { connected, error, errorCode, errorTime, allDisabled } = stats;
   const isCompatible = providerId.startsWith(OPENAI_COMPATIBLE_PREFIX);
@@ -732,9 +703,6 @@ function ApiKeyProviderCard({
 
   return (
     <div className="group relative min-w-0">
-      <div className="absolute left-3 top-3 z-10">
-        <input type="checkbox" checked={selected} onChange={onSelect} aria-label={`Select ${provider.name}`} className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary" />
-      </div>
       <Link href={`/dashboard/providers/${providerId}`} className="block">
       <Card
         padding="xs"
@@ -828,8 +796,7 @@ ApiKeyProviderCard.propTypes = {
   }).isRequired,
   authType: PropTypes.string,
   onToggle: PropTypes.func,
-  selected: PropTypes.bool,
-  onSelect: PropTypes.func,
+
 };
 
 function ProviderTestResultsView({ results }) {

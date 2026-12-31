@@ -13,10 +13,8 @@ const COMBO_KINDS = new Set([]);
 const COMBO_BASE_NAMES = { image: "image-combo", tts: "tts-combo" };
 
 function getEffectiveStatus(conn) {
-  const isCooldown = Object.entries(conn).some(
-    ([k, v]) => k.startsWith("modelLock_") && v && new Date(v).getTime() > Date.now()
-  );
-  return conn.testStatus === "unavailable" && !isCooldown ? "active" : conn.testStatus;
+  // Cooldowns are evaluated by the connection row after hydration.
+  return conn.testStatus;
 }
 
 function MediaProviderCard({ provider, kind, connections, isCustom, onToggle }) {

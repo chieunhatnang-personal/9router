@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 // format and endpoint, so they are intentionally excluded here.
 async function exportSelected(request, { params }) {
   try {
-    const { provider } = await params;
+    const { id: provider } = await params;
     const body = await request.json().catch(() => ({}));
     const connectionIds = Array.isArray(body.connectionIds)
       ? [...new Set(body.connectionIds.filter((id) => typeof id === "string" && id))]

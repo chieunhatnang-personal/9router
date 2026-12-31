@@ -1987,7 +1987,7 @@ export default function ProviderDetailPage() {
                   <>
                     {lastModelSync && (
                       <span className="text-xs text-text-muted">
-                        {translate("Last sync")} {new Date(lastModelSync).toLocaleString()}
+                        {translate("Last sync")} {new Date(lastModelSync).toISOString()}
                       </span>
                     )}
                     <Button size="sm" variant="secondary" icon="refresh" disabled={refreshingModels} onClick={() => loadCatalog(true)}>

@@ -8,10 +8,8 @@ import ProviderIcon from "@/shared/components/ProviderIcon";
 import { AI_PROVIDERS, getProvidersByKind } from "@/shared/constants/providers";
 
 function getEffectiveStatus(conn) {
-  const isCooldown = Object.entries(conn).some(
-    ([k, v]) => k.startsWith("modelLock_") && v && new Date(v).getTime() > Date.now()
-  );
-  return conn.testStatus === "unavailable" && !isCooldown ? "active" : conn.testStatus;
+  // Cooldowns are evaluated by the connection row after hydration.
+  return conn.testStatus;
 }
 
 function ProviderCard({ provider, kind, connections, onToggle }) {
