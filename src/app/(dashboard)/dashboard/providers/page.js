@@ -538,7 +538,13 @@ export default function ProvidersPage() {
       <DbImportModal
         isOpen={showDbImportModal}
         onClose={() => setShowDbImportModal(false)}
-        onImported={() => {}}
+        onImported={async () => {
+          const response = await fetch("/api/providers");
+          if (response.ok) {
+            const refreshed = await response.json();
+            setConnections(refreshed.connections || []);
+          }
+        }}
       />
       <AddCompatibleModal
         variant="anthropic"

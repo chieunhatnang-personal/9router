@@ -119,16 +119,33 @@ export default function DbImportModal({ isOpen, onClose, onImported }) {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Import failed");
-      onImported?.(data);
       const selectedRows = rows.filter((row) => row.selected);
       const imported = data.results?.filter((item) => item.ok && item.id) || [];
+      const testResults = [];
+
+      // Use the same one-by-one connection test as the provider detail page.
+      // The test route persists testStatus, so the provider index can update
+      // its active/error counters after the import.
+      for (const item of imported) {
+        try {
+          const testResponse = await fetch(`/api/providers/${item.id}/test`, { method: "POST" });
+          const testData = await testResponse.json();
+          testResults.push({ id: item.id, valid: testResponse.ok && !!testData.valid, error: testData.error || null });
+        } catch (testError) {
+          testResults.push({ id: item.id, valid: false, error: testError.message || "Connection test failed" });
+        }
+      }
+
+      onImported?.({ ...data, testResults });
       const usageEntries = await Promise.all(imported.map(async (item) => {
         const row = selectedRows[item.index];
         try { const res = await fetch(`/api/usage/${item.id}?force=1`); return [row?.key || item.id, await res.json()]; }
         catch { return [row?.key || item.id, { error: "Usage unavailable" }]; }
       }));
       setUsage(Object.fromEntries(usageEntries));
-      setError(`Imported ${data.success} connection(s)${data.failed ? `, ${data.failed} failed` : ""}. Usage refreshed from providers.`);
+      const passed = testResults.filter((item) => item.valid).length;
+      const failedTests = testResults.length - passed;
+      setError(`Imported ${data.success} connection(s)${data.failed ? `, ${data.failed} failed` : ""}. Tested ${testResults.length}: ${passed} active${failedTests ? `, ${failedTests} failed` : ""}.`);
     } catch (e) { setError(e.message || "Import failed"); } finally { setBusy(false); }
   };
 
